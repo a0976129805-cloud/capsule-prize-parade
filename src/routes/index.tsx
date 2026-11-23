@@ -56,6 +56,8 @@ import type { GashaponDraft } from '@/lib/gashapon-import';
 import { CatAlbum, albumQueryKey } from "@/components/boutique/cat-album";
 import { cardLabel } from "@/lib/cat-cards";
 import { useQueryClient } from "@tanstack/react-query";
+import { pickTrialItem } from '@/lib/trial-draw';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import {
   Coins, Sparkles, Package, ShoppingBag, Settings, ArrowLeft,
   Plus, Trash2, Edit3, Check, Truck, Download, RefreshCw, MapPin, Search, X, AlertTriangle, Menu, Upload, MessageCircle, Instagram, BookOpen, ShieldCheck, Lock, Share2, Gift, Volume2, VolumeX, ZoomIn,
@@ -276,6 +278,29 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
     setResult(r.items);
   };
 
+  const [trialItem, setTrialItem] = useState<Machine['items'][number] | null>(null);
+  const trialDraw = async () => {
+    if (!selected || spinning) return;
+    const pick = pickTrialItem(selected.items);
+    if (!pick) return flash('目前沒有可試轉的款式');
+    setSpinning(true); setSkipped(false); setAnimationCount(1);
+    if (soundRef.current) { audioRef.current ??= createGachaAudio(); audioRef.current.unlock(); }
+    audioRef.current?.stop(); soundCue('coin'); setPhase('coin');
+    const dropAt = GACHA_TIMING.coinMs + GACHA_TIMING.turnMs;
+    const openAt = dropAt + gachaDropDuration(1);
+    const t0 = setTimeout(() => { setPhase('spin'); soundCue('turn'); }, GACHA_TIMING.coinMs);
+    const t1 = setTimeout(() => { setPhase('drop'); soundCue('drop', 1); }, dropAt);
+    const t2 = setTimeout(() => { setPhase('open'); soundCue('open', 1); }, openAt);
+    await new Promise<void>((resolve) => {
+      const t3 = setTimeout(resolve, openAt + GACHA_TIMING.openMs);
+      skipRef.current = () => { clearTimeout(t0); clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); audioRef.current?.stop(); setSkipped(true); resolve(); };
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) skipRef.current();
+    });
+    clearTimeout(t0); clearTimeout(t1); clearTimeout(t2); skipRef.current = null;
+    setSpinning(false); setPhase(null); audioRef.current?.stop(); soundCue('reveal', 1);
+    setTrialItem(pick);
+  };
+
   const checkout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vault.length) return flash("倉庫沒有商品");
@@ -394,6 +419,7 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
                 ))}
               </div>
               )}
+              {selected.totalStock > 0 && <Button variant="ghost" size="sm" disabled={spinning} onClick={trialDraw} className="mt-2 w-full rounded-full text-secondary-foreground"><Sparkles />免費試手氣（模擬體驗，不扣款、不進倉庫）</Button>}
             </div>
             {selected.setPrice > 0 && <Button variant="secondary" className="h-12 w-full rounded-full" onClick={() => setSetMachine(selected)}><ShoppingBag />全套直購・NT${selected.setPrice}</Button>}
             {selected.lastOneName && <section className="flex items-center gap-3 border-y border-border py-4" aria-label="機台最後賞"><Gift className="h-6 w-6 shrink-0 text-primary" />{selected.lastOneImage && <img src={selected.lastOneImage} alt={selected.lastOneName} className="h-16 w-16 rounded-lg object-contain" />}<div className="min-w-0"><p className="text-xs font-bold text-primary">ラストワン賞・最後賞</p><p className="break-words text-sm font-bold">{selected.lastOneName}</p><p className="mt-1 text-xs text-muted-foreground">{selected.lastOneAwarded ? '本機台最後賞已發放' : '抽走最後一顆（含整套直購），額外獲得此贈品。每機台限一次，須於 24 小時內整倉出貨。'}</p></div></section>}
@@ -507,6 +533,16 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
       {albumOpen && deviceId && <CatAlbum deviceId={deviceId} onClose={() => setAlbumOpen(false)} flash={flash} onLogin={() => { setAlbumOpen(false); go("coupons"); }} />}
       <MemberDrawPrompt open={loginPrompt} onClose={() => setLoginPrompt(false)} onLogin={() => { setLoginPrompt(false); setSetMachine(null); navigate({ to: '/auth' }); }} />
       {result && <DrawResultDialog cards={newCards} repeatCount={repeatDrawCount(result)} repeatPrice={selected ? selected.price * repeatDrawCount(result) : undefined} onAlbum={() => { setResult(null); setAlbumOpen(true); }} items={result} canRepeat={!spinning && !!selected && selected.totalStock >= repeatDrawCount(result)} onClose={() => { setResult(null); audioRef.current?.stop(); }} onRepeat={() => { const n = repeatDrawCount(result); audioRef.current?.stop(); setResult(null); draw(n); }} onVault={() => { audioRef.current?.stop(); setResult(null); go('vault'); }} onShare={() => { setShareItems(result); setResult(null); }} />}
+      <Dialog open={!!trialItem} onOpenChange={(o) => { if (!o) setTrialItem(null); }}>
+        <DialogContent className="max-w-xs text-center">
+          <DialogHeader><DialogTitle>試手氣結果</DialogTitle><DialogDescription>這是模擬試轉，沒有扣款也不會放進倉庫。</DialogDescription></DialogHeader>
+          {trialItem && <><img src={trialItem.image} alt={trialItem.name} className="mx-auto aspect-square w-40 rounded-lg object-cover" /><p className="font-bold">{trialItem.name}</p></>}
+          <div className="grid gap-2">
+            <Button onClick={() => { setTrialItem(null); draw(1); }}>喜歡就正式投幣・NT${selected?.price ?? 0}</Button>
+            <Button variant="outline" onClick={() => setTrialItem(null)}>再看看</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {shareItems && <ShareCard items={shareItems} onClose={() => setShareItems(null)} flash={flash} />}
 
       {picker && <StorePicker onClose={() => setPicker(false)} onPick={(st) => { setShip((p) => ({ ...p, storeName: st.name, storeCode: st.code })); setPicker(false); }} />}
