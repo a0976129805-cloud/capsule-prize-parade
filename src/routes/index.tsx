@@ -1,3 +1,5 @@
+import { inventoryMemo, restockMessage, SAVED_STORE_KEY } from '@/lib/restock';
+import { storeContact } from '@/lib/contact-link';
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -163,6 +165,7 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
     }).catch(() => {});
     return () => { active = false; };
   }, [member.ready, member.userId, readMemberContact]);
+  useEffect(() => { try { const saved = JSON.parse(localStorage.getItem(SAVED_STORE_KEY) || 'null'); if (saved && /^\d{6}$/.test(saved.code)) setShip(c => c.storeCode ? c : { ...c, storeName: String(saved.name), storeCode: saved.code }); } catch {} }, [vault.length]);
   const [agreed, setAgreed] = useState(false);
   const [pickupAgreed, setPickupAgreed] = useState(false);
   const [preorderAgreed, setPreorderAgreed] = useState(false);
@@ -407,7 +410,7 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
             <MachineShareButton machine={selected} onResult={flash} />
             <div className="pb-2 pt-4">
               {selected.totalStock <= 0 ? (
-                <p className="w-full rounded-full bg-muted py-3 text-center font-bold text-muted-foreground">完売御礼・已完售</p>
+                <div className="space-y-2"><p className="w-full rounded-full bg-muted py-3 text-center font-bold text-muted-foreground">完売御礼・已完售</p>{(() => { const c = storeContact(info); return c ? <Button className="w-full rounded-full" onClick={async () => { try { await navigator.clipboard.writeText(restockMessage(selected.title)); flash('已複製詢問文字，貼到私訊即可'); } catch {} window.open(c.href, '_blank', 'noopener,noreferrer'); }}><MessageCircle />{c.channel === 'Email' ? '寫信' : '私訊'}店長詢問補貨</Button> : null; })()}</div>
               ) : (
               <div className="grid w-full grid-cols-2 gap-3">
                 {[1, 5].map((n) => (
@@ -545,7 +548,7 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
       </Dialog>
       {shareItems && <ShareCard items={shareItems} onClose={() => setShareItems(null)} flash={flash} />}
 
-      {picker && <StorePicker onClose={() => setPicker(false)} onPick={(st) => { setShip((p) => ({ ...p, storeName: st.name, storeCode: st.code })); setPicker(false); }} />}
+      {picker && <StorePicker onClose={() => setPicker(false)} onPick={(st) => { setShip((p) => ({ ...p, storeName: st.name, storeCode: st.code })); try { localStorage.setItem(SAVED_STORE_KEY, JSON.stringify({ name: st.name, code: st.code })); } catch {} setPicker(false); }} />}
 
       {toast && <div className="animate-toast fixed inset-x-4 bottom-24 z-40 mx-auto max-w-sm rounded-xl bg-foreground px-4 py-3 text-center text-sm text-background shadow-lg">{toast}</div>}
     </div>
@@ -720,6 +723,7 @@ function Admin({ machines, reload, flash }: { machines: Machine[]; reload: () =>
           <Button variant="bare" size="bare" onClick={() => setEdit({ id: "m" + Date.now(), title: "", price: 100, totalStock: 0, setPrice: 0, coverImage: "", status: "熱烈販售中", items: [] })}
             className="flex w-full items-center justify-center gap-1 rounded-full bg-primary py-2.5 font-bold text-primary-foreground"><Plus className="h-4 w-4" /> 新增扭蛋機</Button>
           <GashaponImport onImported={startImport} flash={flash} />
+          <Button variant="outline" className="w-full rounded-full" onClick={async () => { try { await navigator.clipboard.writeText(inventoryMemo(machines)); flash("已複製採購備忘錄"); } catch { flash("無法複製"); } }}><ClipboardCopy />複製採購備忘錄（完售・庫存緊張）</Button>
           <MachineOrderList machines={machines} reload={reload} flash={flash} onEdit={setEdit} onDelete={async (id) => { if (confirm('確定刪除？')) { await delM({ data: { id } }); await reload(); } }} />
         </>
       ) : (
