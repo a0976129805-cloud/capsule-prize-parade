@@ -11,6 +11,7 @@
 
 - Keep storefront presentation in small browser-safe boutique components; retain server functions as the only write boundary.
 - Keep prize-image inspection in the shared browser-safe Radix gallery with contained scrolling and reset zoom on style changes; inspection must never reserve stock.
+- Keep gallery swipes inactive while zoomed and keep image retry local to presentation, so inspection does not interfere with panning or stock writes.
 - Persist owner machine ordering through a session-checked server function and a service-role-only atomic RPC with stale-order detection; update only product sort so stock and prize content remain untouched.
 - Calculate shipping from stored item-price subtotal for both random draws and complete sets, so the same threshold applies to both.
 - Export myShip rows in the official ten-column layout; file generation does not create a shipment or provide platform verification macros.
