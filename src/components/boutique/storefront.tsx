@@ -37,10 +37,8 @@ export function BannerCarousel({ images, onSets, onGuide }: { images: string[]; 
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{s.text}</p>
         <Button variant="link" className="mt-3 h-auto justify-start whitespace-normal p-0 text-xs" onClick={s.click}>{s.action} <ChevronRight /></Button>
       </div>}
-      <Button size="icon" variant="secondary" aria-label="上一張輪播" onClick={() => move(-1)} className="absolute bottom-2 left-2 h-7 w-7 rounded-full opacity-90"><ChevronLeft /></Button>
-      <Button size="icon" variant="secondary" aria-label="下一張輪播" onClick={() => move(1)} className="absolute bottom-2 right-2 h-7 w-7 rounded-full opacity-90"><ChevronRight /></Button>
     </div>
-    <div className="flex justify-center gap-2 py-3">{Array.from({ length: count }, (_, i) => <Button key={i} variant="bare" size="bare" aria-label={`輪播第 ${i + 1} 張`} aria-current={current === i ? 'true' : undefined} onClick={() => setIndex(i)} className={`h-2 rounded-full transition-all ${current === i ? 'w-5 bg-primary' : 'w-2 bg-border'}`} />)}</div>
+    <div className="flex items-center justify-center gap-3 py-2"><Button size="icon" variant="secondary" aria-label="上一張輪播" onClick={() => move(-1)} className="h-7 w-7 rounded-full opacity-90"><ChevronLeft /></Button><div className="flex gap-2">{Array.from({ length: count }, (_, i) => <Button key={i} variant="bare" size="bare" aria-label={`輪播第 ${i + 1} 張`} aria-current={current === i ? 'true' : undefined} onClick={() => setIndex(i)} className={`h-2 rounded-full transition-all ${current === i ? 'w-5 bg-primary' : 'w-2 bg-border'}`} />)}</div><Button size="icon" variant="secondary" aria-label="下一張輪播" onClick={() => move(1)} className="h-7 w-7 rounded-full opacity-90"><ChevronRight /></Button></div>
   </section>;
 }
 
