@@ -25,6 +25,7 @@ import { repeatDrawCount } from '@/lib/draw-results';
 import { createGachaAudio, type GachaCue } from '@/lib/gacha-audio';
 import { GACHA_TIMING, gachaDropDuration } from '@/lib/gacha-timing';
 import { PrizeGallery } from '@/components/boutique/prize-gallery';
+import { ProductPhoto } from '@/components/boutique/product-photo';
 import { DrawResultDialog } from '@/components/boutique/draw-result-dialog';
 import { AlbumProgress } from '@/components/boutique/album-progress';
 import { FulfillmentBadge, DispatchNotice } from '@/components/boutique/fulfillment';
@@ -388,7 +389,7 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
           <div className="border-b border-border pb-4"><p className="text-xs text-secondary-foreground">コンプリートセット</p><h1 className="mt-1 text-2xl font-bold">整套收藏賣場</h1><p className="mt-2 text-sm text-muted-foreground">每款各一顆。喜歡的系列，一次帶回家。</p></div>
           <TrustStrip />
           <div className="grid grid-cols-2 gap-3">{machines.filter((m) => m.setPrice > 0).map((m) => <Button variant="bare" size="bare" key={m.id} onClick={() => setSetMachine(m)} className="h-auto flex-col items-stretch overflow-hidden rounded-lg border border-border bg-card p-0 text-left">
-            <img src={m.coverImage} alt={m.title} className="aspect-square w-full object-cover" />
+            <ProductPhoto src={m.coverImage} alt={m.title} retry={false} />
             <div className="p-3"><span className="text-[10px] text-secondary-foreground">全 {m.items.length} 種セット</span><h2 className="mt-1 whitespace-normal text-sm font-bold">{m.title}</h2><FulfillmentBadge item={m} /><p className="mt-2 font-bold text-primary">NT${m.setPrice}</p>{m.price * m.items.length > m.setPrice && <p className="text-[10px] font-bold text-secondary-foreground">比單抽省 NT${m.price * m.items.length - m.setPrice}</p>}<p className="mt-1 text-[10px] text-muted-foreground">{m.items.every((i) => i.stock > 0) ? "每款一顆・查看全套" : "部分款式已售完"}</p></div>
           </Button>)}</div>
           {!machines.some((m) => m.setPrice > 0) && <Empty text="整套商品準備中，敬請期待" />}
