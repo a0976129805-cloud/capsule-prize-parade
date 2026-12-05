@@ -38,3 +38,4 @@
 - Derive featured-machine filters from the owner's ordered in-stock homepage selection; never auto-rank the public storefront by sales.
 - Build owner social post drafts in a browser-only helper from stored machine facts (price, styles, stock-based set availability, fulfillment date); drafts stay editable and never invent sales, scarcity or ship promises.
 - Use the browser-safe ProductPhoto for set images, with fixed dimensions and local retry; disable retry inside clickable cards to avoid nested buttons.
+- Validate remembered pickup-store data in a browser-safe helper and prefill only empty store fields after hydration; storage failures must not block checkout or overwrite customer edits.

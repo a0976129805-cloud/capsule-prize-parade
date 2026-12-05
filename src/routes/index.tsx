@@ -1,4 +1,5 @@
-import { inventoryMemo, restockMessage, SAVED_STORE_KEY } from '@/lib/restock';
+import { inventoryMemo, restockMessage } from '@/lib/restock';
+import { prefillStore, readSavedStore, writeSavedStore } from '@/lib/saved-store';
 import { storeContact } from '@/lib/contact-link';
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -157,6 +158,7 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
   const [shareItems, setShareItems] = useState<VaultItem[] | null>(null);
   const [phase, setPhase] = useState<null | "coin" | "spin" | "drop" | "open">(null);
   const [ship, setShip] = useState<Shipping>(emptyShip);
+  const [rememberStore, setRememberStore] = useState(true);
   const readMemberContact = useServerFn(getMemberContact);
   useEffect(() => {
     if (!member.ready || !member.userId) return;
@@ -166,7 +168,12 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
     }).catch(() => {});
     return () => { active = false; };
   }, [member.ready, member.userId, readMemberContact]);
-  useEffect(() => { try { const saved = JSON.parse(localStorage.getItem(SAVED_STORE_KEY) || 'null'); if (saved && /^\d{6}$/.test(saved.code)) setShip(c => c.storeCode ? c : { ...c, storeName: String(saved.name), storeCode: saved.code }); } catch {} }, [vault.length]);
+  useEffect(() => {
+    try {
+      const saved = readSavedStore(localStorage);
+      if (saved) setShip(current => prefillStore(current, saved));
+    } catch { /* Storage access may be restricted by the browser. */ }
+  }, []);
   const [agreed, setAgreed] = useState(false);
   const [pickupAgreed, setPickupAgreed] = useState(false);
   const [preorderAgreed, setPreorderAgreed] = useState(false);
@@ -472,14 +479,27 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
                 <VaultPrizes items={vault} />
                 <form onSubmit={checkout} className="space-y-3 rounded-lg border border-border bg-card p-4">
                   <p className="flex items-center gap-2 font-bold"><Truck className="h-5 w-5 text-primary" /> 7-11 賣貨便・整單出貨（共 {vault.length} 顆）</p>
-                  {([["name", "收件人姓名（請填證件姓名）", "text"], ["phone", "手機號碼（09 開頭 10 碼）", "tel"], ["email", "Email", "email"]] as const).map(([k, l, t]) => (
-                    <input key={k} required type={t} placeholder={l} value={ship[k]} onChange={(e) => setShip({ ...ship, [k]: e.target.value })}
-                      className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                  {([["name", "收件人姓名（請填證件姓名）", "text", "name"], ["phone", "手機號碼（09 開頭 10 碼）", "tel", "tel-national"], ["email", "Email", "email", "email"]] as const).map(([k, l, t, autoComplete]) => (
+                    <label key={k} className="block space-y-1 text-xs font-medium">
+                      <span>{l}</span>
+                      <input required name={k} type={t} autoComplete={autoComplete} placeholder={l} value={ship[k]} onChange={(e) => setShip(current => ({ ...current, [k]: e.target.value }))}
+                        className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                    </label>
                   ))}
                   <Button variant="bare" size="bare" type="button" onClick={() => setPicker(true)} className="flex w-full items-center gap-2 rounded-lg border-2 border-dashed border-primary bg-background px-3 py-2.5 text-left text-sm">
                     <MapPin className="h-5 w-5 shrink-0 text-primary" />
                     {ship.storeCode ? <span><b>{ship.storeName}門市</b>（店號 {ship.storeCode}）<span className="block text-xs text-primary">點此更換門市</span></span> : <span className="font-bold text-primary">點此選擇 7-11 取貨門市</span>}
                   </Button>
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <input type="checkbox" checked={rememberStore} onChange={e => {
+                      const remember = e.target.checked;
+                      setRememberStore(remember);
+                      try {
+                        if (!writeSavedStore(localStorage, remember && ship.storeCode ? { name: ship.storeName, code: ship.storeCode } : null)) flash('瀏覽器無法儲存門市，本次選擇仍可使用');
+                      } catch { flash('瀏覽器無法儲存門市，本次選擇仍可使用'); }
+                    }} className="h-4 w-4 shrink-0 accent-[var(--primary)]" />
+                    在這個瀏覽器記住取貨門市
+                  </label>
                   {member.userId ? <label className="block text-xs">使用折價券<select className="mt-1 w-full rounded-lg border border-input bg-background p-2 text-sm" value={couponChoice} onChange={e=>setCouponChoice(e.target.value)}><option value="auto">自動選擇最優惠的一張</option><option value="none">不使用折價券</option>{coupons.filter(c=>usableCoupon(c,sum.subtotal)).map(c=><option key={c.id} value={c.id}>{c.name}・滿 {c.minimum} 折 {c.amount}</option>)}</select>{wallet.isError&&<span className="text-destructive">票夾讀取失敗，請重新整理後再使用券。</span>}</label>:<Button type="button" variant="outline" className="w-full" onClick={()=>navigate({to:'/auth'})}>會員登入・使用折價券</Button>}
                   {couponGuidance&&<p className="rounded-lg bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground">{couponGuidance}</p>}
                   <div className="space-y-1 rounded-xl bg-muted p-3 text-sm">
@@ -549,7 +569,14 @@ export function Storefront({ initialTab = "home", initialQuery = "", initialMach
       </Dialog>
       {shareItems && <ShareCard items={shareItems} onClose={() => setShareItems(null)} flash={flash} />}
 
-      {picker && <StorePicker onClose={() => setPicker(false)} onPick={(st) => { setShip((p) => ({ ...p, storeName: st.name, storeCode: st.code })); try { localStorage.setItem(SAVED_STORE_KEY, JSON.stringify({ name: st.name, code: st.code })); } catch {} setPicker(false); }} />}
+      {picker && <StorePicker onClose={() => setPicker(false)} onPick={(st) => {
+        setShip(current => ({ ...current, storeName: st.name, storeCode: st.code }));
+        if (rememberStore) {
+          try { if (!writeSavedStore(localStorage, { name: st.name, code: st.code })) flash('瀏覽器無法儲存門市，本次選擇仍可使用'); }
+          catch { flash('瀏覽器無法儲存門市，本次選擇仍可使用'); }
+        }
+        setPicker(false);
+      }} />}
 
       {toast && <div className="animate-toast fixed inset-x-4 bottom-24 z-40 mx-auto max-w-sm rounded-xl bg-foreground px-4 py-3 text-center text-sm text-background shadow-lg">{toast}</div>}
     </div>
