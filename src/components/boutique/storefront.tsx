@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogDescription, DialogOverlay, DialogPortal, DialogTitle } from '@/components/ui/dialog';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, Truck, X, ShoppingBag } from 'lucide-react';
 import { trustArt } from './trust-art';
 import { TrustInfoDialog, type TrustTopic } from './trust-info';
@@ -87,16 +89,21 @@ export function TrustStrip({ onDaily }: { onDaily?: () => void }) {
 export function SetPopup({ machine, busy, onClose, onBuy }: { machine: Machine; busy: boolean; onClose: () => void; onBuy: () => void }) {
   const available = machine.items.length > 0 && machine.items.every((i) => i.stock > 0);
   const regular = machine.price * machine.items.length;
-  return <div className="bg-overlay fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center"><section role="dialog" aria-modal="true" aria-label="全套直購" className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-card p-5">
-    <div className="flex items-start justify-between"><div><p className="text-xs font-bold text-secondary-foreground">コンプリートセット</p><h2 className="mt-1 text-xl font-bold">全套直購</h2></div><Button variant="ghost" size="icon" aria-label="關閉全套直購" disabled={busy} onClick={onClose}><X /></Button></div>
-    <p className="mt-3 font-bold">{machine.title}</p><p className="mt-1 text-xs text-muted-foreground">全 {machine.items.length} 款・每款各一顆・附日本原廠蛋紙</p>
-    <FulfillmentBadge item={machine} />
-    <div className="my-5 flex gap-3 overflow-x-auto pb-2">{machine.items.map((i) => <div key={i.id} className="w-28 shrink-0"><ProductPhoto src={i.image} alt={i.name} eager /><p className="mt-2 text-xs">{i.name}</p><p className={`mt-1 text-[10px] ${i.stock > 0 ? 'text-secondary-foreground' : 'text-destructive'}`}>{i.stock > 0 ? '✓ 每款一顆' : '已售完'}</p></div>)}</div>
-    <div className="flex items-baseline justify-between border-t border-border pt-3"><span className="text-sm">全套收藏價</span><span className="text-2xl font-bold text-primary">NT${machine.setPrice}</span></div>
-    {regular > machine.setPrice && <p className="mt-1 text-right text-xs text-muted-foreground">單抽合計 NT${regular}・整套省 NT${regular - machine.setPrice}</p>}
-    <ShippingProgress subtotal={machine.setPrice} />
-    <DispatchNotice items={[machine]} />
-    <p className="mb-3 mt-3 text-xs leading-relaxed text-muted-foreground">確認後直接前往收件資料；若已有倉庫商品，會一併結帳寄出。請於 24 小時內完成出貨申請。</p>
-    <Button className="h-12 w-full rounded-full" disabled={busy || !available} onClick={onBuy}><ShoppingBag />{busy ? '正在確認庫存…' : available ? '確認整套・填寫寄送資料' : '部分款式已售完'}</Button>
-  </section></div>;
+  const returnFocus = useRef<HTMLElement | null>(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const blockWhileBusy = (event: Event) => { if (busy) event.preventDefault(); };
+  return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}><DialogPortal>
+    <DialogOverlay className="bg-overlay" />
+    <DialogPrimitive.Content onCloseAutoFocus={(event) => { event.preventDefault(); returnFocus.current?.focus(); }} onEscapeKeyDown={blockWhileBusy} onPointerDownOutside={blockWhileBusy} className="fixed bottom-3 left-1/2 z-50 max-h-[88dvh] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-5 shadow-lg sm:bottom-auto sm:top-1/2 sm:w-[calc(100%-2rem)] sm:-translate-y-1/2">
+      <div className="flex items-start justify-between"><div><p className="text-xs font-bold text-secondary-foreground">コンプリートセット</p><DialogTitle className="mt-1 text-xl font-bold">全套直購</DialogTitle></div><Button variant="ghost" size="icon" aria-label="關閉全套直購" disabled={busy} onClick={onClose}><X /></Button></div>
+      <DialogDescription asChild><div><p className="mt-3 font-bold text-foreground">{machine.title}</p><p className="mt-1 text-xs">全 {machine.items.length} 款・每款各一顆・附日本原廠蛋紙</p></div></DialogDescription>
+      <FulfillmentBadge item={machine} />
+      <div className="my-5 flex gap-3 overflow-x-auto pb-2">{machine.items.map((i) => <div key={i.id} className="w-28 shrink-0"><ProductPhoto src={i.image} alt={i.name} eager /><p className="mt-2 text-xs">{i.name}</p><p className={`mt-1 text-[10px] ${i.stock > 0 ? 'text-secondary-foreground' : 'text-destructive'}`}>{i.stock > 0 ? '✓ 每款一顆' : '已售完'}</p></div>)}</div>
+      <div className="flex items-baseline justify-between border-t border-border pt-3"><span className="text-sm">全套收藏價</span><span className="text-2xl font-bold text-primary">NT${machine.setPrice}</span></div>
+      {regular > machine.setPrice && <p className="mt-1 text-right text-xs text-muted-foreground">單抽合計 NT${regular}・整套省 NT${regular - machine.setPrice}</p>}
+      <ShippingProgress subtotal={machine.setPrice} />
+      <DispatchNotice items={[machine]} />
+      <p className="mb-3 mt-3 text-xs leading-relaxed text-muted-foreground">確認後直接前往收件資料；若已有倉庫商品，會一併結帳寄出。請於 24 小時內完成出貨申請。</p>
+      <Button className="h-12 w-full rounded-full" disabled={busy || !available} onClick={onBuy}><ShoppingBag />{busy ? '正在確認庫存…' : available ? '確認整套・填寫寄送資料' : '部分款式已售完'}</Button>
+    </DialogPrimitive.Content>
+  </DialogPortal></Dialog>;
 }
